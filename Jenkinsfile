@@ -13,7 +13,6 @@ pipeline {
     }
 
     stages {
-
         stage('Checkout') {
             steps {
                 echo 'Cloning GitHub repository'
@@ -30,13 +29,25 @@ pipeline {
 
         stage('Deploy') {
             steps {
-                sshagent(credentials: ['deploy-server-ssh']) {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'deploy-server-ssh',
+                        keyFileVariable: 'DEPLOY_KEY'
+                    )
+                ]) {
                     sh '''
-                        scp -o StrictHostKeyChecking=yes index.html \
-                        ${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_DIR}/index.html.new
+                        set -eu
 
-                        ssh -o StrictHostKeyChecking=yes \
-                        ${DEPLOY_USER}@${DEPLOY_HOST} \
+                        scp -i "$DEPLOY_KEY" \
+                        -o BatchMode=yes \
+                        -o StrictHostKeyChecking=yes \
+                        index.html \
+                        "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_DIR}/index.html.new"
+
+                        ssh -i "$DEPLOY_KEY" \
+                        -o BatchMode=yes \
+                        -o StrictHostKeyChecking=yes \
+                        "${DEPLOY_USER}@${DEPLOY_HOST}" \
                         "mv ${DEPLOY_DIR}/index.html.new ${DEPLOY_DIR}/index.html"
                     '''
                 }
@@ -55,9 +66,9 @@ pipeline {
         success {
             echo 'CI/CD Pipeline Successful!'
         }
-
         failure {
             echo 'CI/CD Pipeline Failed!'
         }
     }
 }
+
